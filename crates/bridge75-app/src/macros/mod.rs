@@ -6,6 +6,7 @@
 //! pressed in it.
 
 mod document;
+mod number_field;
 mod slots;
 
 use std::collections::BTreeMap;
@@ -14,7 +15,7 @@ use bridge75_core::keymap::{KeyAction, Layer, MouseButtons};
 use bridge75_core::macros::{MAX_EVENTS, MIN_DELAY_MS, MacroEvent, MacroTarget, RepeatMode};
 use gpui_kit::assets::IconName as AppIconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{InputEvent, InputState, NumberInput};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{
@@ -37,6 +38,7 @@ use crate::page::{self, Field, PageHeader};
 use crate::session::Session;
 use crate::store::KeyboardStore;
 pub use document::MacroDocument;
+use number_field::{NumberField, NumberRange};
 use slots::{Edit, EventId, MAX_COUNT, MAX_DELAY, MacroDraft, SLOTS, is_press, target};
 
 actions!(
@@ -73,6 +75,18 @@ const COUNT_WIDTH: Rems = rems(9.);
 /// Mouse buttons a macro can press: left, right and middle.
 const MOUSE_BUTTONS: [u8; 3] = [1, 2, 4];
 
+/// The numbers the count and the waits take.
+const COUNT_RANGE: NumberRange = NumberRange {
+    min: 1.,
+    max: MAX_COUNT as f64,
+    step: 1.,
+};
+const DELAY_RANGE: NumberRange = NumberRange {
+    min: MIN_DELAY_MS as f64,
+    max: MAX_DELAY as f64,
+    step: MIN_DELAY_MS as f64,
+};
+
 /// The repeat modes in the order of their menu.
 const REPEATS: [RepeatMode; 4] = [
     RepeatMode::Once,
@@ -83,6 +97,7 @@ const REPEATS: [RepeatMode; 4] = [
 
 /// Binds the page's keyboard shortcuts.
 pub fn init(cx: &mut App) {
+    number_field::init(cx);
     let mac = cx.platform_info().is_mac();
     cx.bind_keys([KeyBinding::new(
         if mac { "cmd-z" } else { "ctrl-z" },
@@ -177,12 +192,7 @@ impl MacroPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let count_input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .min(1.)
-                .max(f64::from(MAX_COUNT))
-                .step(1.)
-        });
+        let count_input = cx.new(|cx| COUNT_RANGE.state(window, cx));
         let subscriptions = vec![
             cx.observe_in(&document, window, |this, _, window, cx| {
                 this.sync_inputs(window, cx);
@@ -245,13 +255,7 @@ impl MacroPage {
             if let Some(input) = self.delay_inputs.get(&id) {
                 Self::show(&input.state.clone(), text, window, cx);
             } else {
-                let state = cx.new(|cx| {
-                    InputState::new(window, cx)
-                        .min(f64::from(MIN_DELAY_MS))
-                        .max(f64::from(MAX_DELAY))
-                        .step(f64::from(MIN_DELAY_MS))
-                        .default_value(text)
-                });
+                let state = cx.new(|cx| DELAY_RANGE.state(window, cx).default_value(text));
                 let subscription = cx.subscribe_in(
                     &state,
                     window,
@@ -533,17 +537,13 @@ impl MacroPage {
             |this: &mut Self, repeat, cx| this.edit(Edit::Repeat(repeat), cx),
         );
         let count = (m.repeat == RepeatMode::Count).then(|| {
-            NumberInput::new(&self.count_input)
-                .small()
-                .flex_none()
-                .w(COUNT_WIDTH)
-                .accessibility_label(SharedString::from(t!("macros.count")))
-                .suffix(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(t!("macros.times")),
-                )
+            NumberField::new(
+                &self.count_input,
+                COUNT_RANGE,
+                COUNT_WIDTH,
+                t!("macros.count"),
+                t!("macros.times"),
+            )
         });
         Field::new(label, h_flex().gap_2().child(choice).children(count)).into_any_element()
     }
@@ -664,17 +664,13 @@ impl MacroPage {
                     cx,
                 )
             });
-        let delay = NumberInput::new(&input)
-            .small()
-            .flex_none()
-            .w(DELAY_WIDTH)
-            .accessibility_label(SharedString::from(t!("macros.delay_of", step = step)))
-            .suffix(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(t!("macros.ms")),
-            );
+        let delay = NumberField::new(
+            &input,
+            DELAY_RANGE,
+            DELAY_WIDTH,
+            t!("macros.delay_of", step = step),
+            t!("macros.ms"),
+        );
         let icon_button = |id_name: &'static str, icon: Icon, name: SharedString| {
             Button::new((id_name, id.ix()))
                 .ghost()
@@ -1120,6 +1116,45 @@ mod tests {
             assert_eq!(page.read(cx).selected, 3);
             assert_eq!(current(&document, 3, cx).event(id).unwrap().delay, 20);
         });
+    }
+
+    #[gpui_kit::test]
+    fn the_count_steps_by_its_buttons_and_keys(cx: &mut TestAppContext) {
+        let (window, page, document) = open(cx);
+        step(cx, window, |_, cx| {
+            page.update(cx, |page, cx| {
+                page.edit(Edit::Repeat(RepeatMode::Count), cx)
+            })
+        });
+        let state = cx.update(|cx| page.read(cx).count_input.clone());
+        let id = state.entity_id();
+        step(cx, window, |window, cx| {
+            // The frame of `NumberInput` would report the focus of `state` a second time, which
+            // panics while assistive technology is connected. Tests can't connect it.
+            assert!(window.try_find(("number-input", id)).is_none());
+            window.click(("number-field-decrease", id), cx);
+        });
+        step(cx, window, |window, cx| {
+            // At least once.
+            assert_eq!(state.read(cx).value(), "1");
+            window.click(("number-field-increase", id), cx);
+        });
+        step(cx, window, |window, cx| {
+            assert_eq!(state.read(cx).value(), "2");
+            assert!(state.read(cx).focus_handle(cx).is_focused(window));
+            // The button left focus in the field, so the number is not written yet.
+            assert_eq!(current(&document, 0, cx).count, 1);
+            window.press("up", cx);
+        });
+        step(cx, window, |window, cx| {
+            assert_eq!(state.read(cx).value(), "3");
+            window.press("down", cx);
+        });
+        step(cx, window, |window, cx| {
+            assert_eq!(state.read(cx).value(), "2");
+            window.press("enter", cx);
+        });
+        cx.update(|cx| assert_eq!(current(&document, 0, cx).count, 2));
     }
 
     #[gpui_kit::test]

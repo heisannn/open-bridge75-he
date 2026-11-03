@@ -596,6 +596,12 @@ macros.count:
 macros.times:
   en: times
   ja: 回
+macros.increase:
+  en: Increase
+  ja: 増やす
+macros.decrease:
+  en: Decrease
+  ja: 減らす
 macros.add:
   en: Add key
   ja: キーを追加
