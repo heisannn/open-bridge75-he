@@ -1,14 +1,14 @@
-//! The keymap this app last wrote to each keyboard, kept on this computer because the keyboard
-//! can't report it. No GPUI.
+//! What this app last wrote to each keyboard and the keyboard can't report: the keymap and the
+//! macros. Kept on this computer. No GPUI.
 //!
 //! Each keyboard has one profile file, `<config dir>/open-bridge75-he/keyboards/<serial>.toml`,
-//! that `bridge75 profile apply` can also read. Saving replaces only its keymap, so the other
-//! sections stay as they are.
+//! that `bridge75 profile apply` can also read. Each feature saves only its own section, so the
+//! other sections stay as they are.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
-use bridge75_core::profile::{KeymapProfile, Profile};
+use bridge75_core::profile::Profile;
 
 /// The file of a keyboard without a usable serial number.
 const UNKNOWN_KEYBOARD: &str = "unknown";
@@ -29,14 +29,14 @@ pub fn keyboard_id(serial: Option<&str>) -> String {
 }
 
 #[derive(Clone, Debug)]
-pub struct KeymapStore {
+pub struct KeyboardStore {
     /// `None` if the system has no config directory; nothing is kept then.
     dir: Option<PathBuf>,
 }
 
-impl KeymapStore {
+impl KeyboardStore {
     pub fn new() -> Self {
-        KeymapStore {
+        KeyboardStore {
             dir: dirs::config_dir().map(|dir| dir.join("open-bridge75-he").join("keyboards")),
         }
     }
@@ -44,7 +44,7 @@ impl KeymapStore {
     /// A store in `dir`, for tests.
     #[cfg(test)]
     pub fn at(dir: impl Into<PathBuf>) -> Self {
-        KeymapStore {
+        KeyboardStore {
             dir: Some(dir.into()),
         }
     }
@@ -52,7 +52,7 @@ impl KeymapStore {
     /// A store that keeps nothing, for tests.
     #[cfg(test)]
     pub fn none() -> Self {
-        KeymapStore { dir: None }
+        KeyboardStore { dir: None }
     }
 
     fn path(&self, keyboard: &str) -> Option<PathBuf> {
@@ -70,23 +70,22 @@ impl KeymapStore {
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))
     }
 
-    /// The keymap last written to `keyboard`, or `None` if this app never wrote one.
-    pub fn load(&self, keyboard: &str) -> io::Result<Option<KeymapProfile>> {
+    /// The profile kept for `keyboard`, or `None` if this app never wrote to it.
+    pub fn load(&self, keyboard: &str) -> io::Result<Option<Profile>> {
         let Some(path) = self.path(keyboard) else {
             return Ok(None);
         };
-        let profile = Self::read(&path)
-            .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))?;
-        Ok(profile.and_then(|p| p.keymap))
+        Self::read(&path).map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))
     }
 
-    /// Records `keymap` as written to `keyboard`.
-    pub fn save(&self, keyboard: &str, keymap: &KeymapProfile) -> io::Result<()> {
+    /// Changes the profile kept for `keyboard` with `edit`, which sets the section of what was
+    /// just written. A file that can't be read is left as it is.
+    pub fn update(&self, keyboard: &str, edit: impl FnOnce(&mut Profile)) -> io::Result<()> {
         let path = self
             .path(keyboard)
             .ok_or_else(|| io::Error::other("no config directory"))?;
         let mut profile = Self::read(&path)?.unwrap_or_default();
-        profile.keymap = Some(keymap.clone());
+        edit(&mut profile);
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
@@ -102,6 +101,7 @@ impl KeymapStore {
 mod tests {
     use bridge75_core::keymap::KeyAction;
     use bridge75_core::matrix::KeyPos;
+    use bridge75_core::profile::KeymapProfile;
 
     use super::*;
 
@@ -132,6 +132,10 @@ mod tests {
         keymap
     }
 
+    fn save_keymap(store: &KeyboardStore) -> io::Result<()> {
+        store.update("kb", |profile| profile.keymap = Some(keymap()))
+    }
+
     #[test]
     fn serial_numbers_become_safe_file_names() {
         assert_eq!(keyboard_id(Some("75AL-HE_0042")), "75AL-HE_0042");
@@ -141,12 +145,45 @@ mod tests {
     }
 
     #[test]
+    fn macros_and_the_keymap_are_saved_side_by_side() {
+        use bridge75_core::macros::{Macro, MacroAction, MacroEvent, MacroTarget};
+        use bridge75_core::profile::MacroSlot;
+
+        let dir = TempDir::new("store-macros");
+        let store = KeyboardStore::at(&dir.0);
+        // No macro written yet is told apart from none at all.
+        store.update("kb", |p| p.macros = Some(Vec::new())).unwrap();
+        assert_eq!(store.load("kb").unwrap().unwrap().macros, Some(Vec::new()));
+
+        let a = MacroTarget::Key("a".parse().unwrap());
+        let macros = vec![MacroSlot {
+            slot: 2,
+            r#macro: Macro {
+                events: vec![MacroEvent {
+                    action: MacroAction::Press(a),
+                    delay: 20,
+                }],
+                count: 1,
+                ..Macro::default()
+            },
+        }];
+        store
+            .update("kb", |p| p.macros = Some(macros.clone()))
+            .unwrap();
+        save_keymap(&store).unwrap();
+        let profile = store.load("kb").unwrap().unwrap();
+        assert_eq!(profile.macros, Some(macros));
+        assert_eq!(profile.keymap, Some(keymap()));
+    }
+
+    #[test]
     fn a_saved_keymap_is_loaded_again() {
         let dir = TempDir::new("store-round-trip");
-        let store = KeymapStore::at(&dir.0);
+        let store = KeyboardStore::at(&dir.0);
         assert_eq!(store.load("kb").unwrap(), None);
-        store.save("kb", &keymap()).unwrap();
-        assert_eq!(store.load("kb").unwrap(), Some(keymap()));
+        save_keymap(&store).unwrap();
+        let profile = store.load("kb").unwrap().unwrap();
+        assert_eq!(profile.keymap, Some(keymap()));
         assert_eq!(store.load("other").unwrap(), None);
     }
 
@@ -155,8 +192,8 @@ mod tests {
         let dir = TempDir::new("store-other-sections");
         std::fs::create_dir_all(&dir.0).unwrap();
         std::fs::write(dir.0.join("kb.toml"), "debounce = 3\n").unwrap();
-        let store = KeymapStore::at(&dir.0);
-        store.save("kb", &keymap()).unwrap();
+        let store = KeyboardStore::at(&dir.0);
+        save_keymap(&store).unwrap();
         let text = std::fs::read_to_string(dir.0.join("kb.toml")).unwrap();
         let profile = Profile::from_toml(&text).unwrap();
         assert_eq!(profile.debounce.map(|d| d.value()), Some(3));
@@ -169,18 +206,18 @@ mod tests {
         let dir = TempDir::new("store-broken");
         std::fs::create_dir_all(&dir.0).unwrap();
         std::fs::write(dir.0.join("kb.toml"), "keymap = 1\n").unwrap();
-        let store = KeymapStore::at(&dir.0);
+        let store = KeyboardStore::at(&dir.0);
         let error = store.load("kb").unwrap_err();
         assert!(error.to_string().contains("kb.toml"), "{error}");
-        assert!(store.save("kb", &keymap()).is_err());
+        assert!(save_keymap(&store).is_err());
         let text = std::fs::read_to_string(dir.0.join("kb.toml")).unwrap();
         assert_eq!(text, "keymap = 1\n");
     }
 
     #[test]
     fn without_a_config_directory_nothing_is_kept() {
-        let store = KeymapStore::none();
+        let store = KeyboardStore::none();
         assert_eq!(store.load("kb").unwrap(), None);
-        assert!(store.save("kb", &keymap()).is_err());
+        assert!(save_keymap(&store).is_err());
     }
 }

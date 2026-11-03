@@ -2,8 +2,9 @@
 //!
 //! Each module is one capability with its state and views. The [`shell`] composes them into the
 //! window; [`session`] owns the connection to the keyboard; [`document`] holds the keyboard's
-//! settings that the pages edit. The keymap can't be read from the keyboard, so [`keymap`] keeps
-//! its own document of what the app wrote, stored on this computer.
+//! settings that the pages edit. The keymap and the macros can't be read from the keyboard, so
+//! [`keymap`] and [`macros`] keep their own documents of what the app wrote, which [`store`]
+//! keeps on this computer.
 
 rust_i18n::i18n!("locales", fallback = "en");
 
@@ -13,6 +14,7 @@ mod document;
 mod general;
 mod keyboard;
 mod keymap;
+mod macros;
 mod monitor;
 mod overview;
 mod page;
@@ -20,6 +22,7 @@ mod preferences;
 mod session;
 mod shell;
 mod socd;
+mod store;
 mod trigger;
 
 use gpui_kit::component::TitleBar;
@@ -69,6 +72,7 @@ pub fn run() {
             shell::init(cx);
             trigger::init(cx);
             keymap::init(cx);
+            macros::init(cx);
             socd::init(cx);
             calibration::init(cx);
             init_quit(cx);
@@ -76,6 +80,7 @@ pub fn run() {
             let session = session::new(cx);
             let document = document::new(session.clone(), cx);
             let keymap = keymap::new(session.clone(), cx);
+            let macros = macros::new(session.clone(), cx);
             let socd = socd::new(session.clone(), cx);
             let general = general::new(session.clone(), cx);
             // Window geometry is a platform boundary, so it is given in pixels.
@@ -86,7 +91,16 @@ pub fn run() {
             };
             gpui_kit::open_window(options, cx, |window, cx| {
                 window.set_window_title(&rust_i18n::t!("app.title"));
-                cx.new(|cx| shell::Shell::new(session, document, keymap, socd, general, window, cx))
+                cx.new(|cx| {
+                    let documents = shell::Documents {
+                        keyboard: document,
+                        keymap,
+                        macros,
+                        socd,
+                        general,
+                    };
+                    shell::Shell::new(session, documents, window, cx)
+                })
             })
             .expect("failed to open the main window");
 

@@ -18,6 +18,9 @@ nav.trigger:
 nav.keymap:
   en: Keymap
   ja: キーマップ
+nav.macros:
+  en: Macros
+  ja: マクロ
 nav.socd:
   en: SOCD
   ja: SOCD
@@ -331,6 +334,9 @@ keymap.group.mouse:
 keymap.group.keyboard:
   en: Keyboard functions
   ja: キーボード機能
+keymap.group.macros:
+  en: Macros
+  ja: マクロ
 keymap.key.space:
   en: Space
   ja: スペース
@@ -523,6 +529,127 @@ keymap.sys.os_win:
 keymap.sys.os_mac:
   en: Mac mode
   ja: Mac モード
+
+macros.title:
+  en: Macros
+  ja: マクロ
+macros.not_written:
+  en: The keyboard can't report its macros, and this app hasn't written any to it yet, so they are shown empty. Changing a macro writes all ten and replaces macros made with other apps.
+  ja: キーボードからはマクロを読み取れず、このアプリはまだこのキーボードにマクロを書き込んでいないため、空のマクロを表示しています。マクロを変更すると 10 個すべてを書き込むので、ほかのアプリで作ったマクロは置き換わります。
+macros.load_failed:
+  en: Couldn't read the macros saved on this computer.
+  ja: このコンピューターに保存したマクロを読み込めませんでした。
+macros.retry:
+  en: Try again
+  ja: 再試行
+macros.write_failed:
+  en: Couldn't write the macros. The keyboard may not have the macros shown. Check the USB cable and write them again.
+  ja: マクロを書き込めませんでした。表示中のマクロがキーボードに反映されていない可能性があります。USB ケーブルを確認して、もう一度書き込んでください。
+macros.write_unfinished:
+  en: The keyboard was disconnected while the macros were being written, so it may have lost some of them.
+  ja: マクロの書き込み中にキーボードの接続が切れたため、一部のマクロが失われている可能性があります。
+macros.write_again:
+  en: Write again
+  ja: もう一度書き込む
+macros.save_failed:
+  en: The keyboard has the macros, but they couldn't be saved on this computer. Next time, the app may show older macros.
+  ja: マクロはキーボードに書き込みましたが、このコンピューターに保存できませんでした。次回は古いマクロが表示される場合があります。
+macros.slot.empty:
+  en: Empty
+  ja: 空
+macros.slot.one_event:
+  en: 1 event
+  ja: 1 イベント
+macros.slot.events:
+  en: "%{count} events"
+  ja: "%{count} イベント"
+macros.keys:
+  en: "Run by %{keys}"
+  ja: "実行するキー: %{keys}"
+macros.key_on_fn:
+  en: "Fn+%{key}"
+  ja: "Fn+%{key}"
+macros.key_separator:
+  en: ", "
+  ja: "、"
+macros.no_keys:
+  en: No key runs this macro. Assign it to a key on the Keymap page.
+  ja: このマクロを実行するキーはありません。「キーマップ」ページでキーに割り当ててください。
+macros.repeat:
+  en: Repeat
+  ja: 繰り返し
+macros.repeat.once:
+  en: Once
+  ja: 1 回だけ実行
+macros.repeat.count:
+  en: A set number of times
+  ja: 回数を指定
+macros.repeat.toggle:
+  en: Until the key is pressed again
+  ja: もう一度押すまで繰り返す
+macros.repeat.hold:
+  en: While the key is held
+  ja: 押している間繰り返す
+macros.count:
+  en: Number of times
+  ja: 回数
+macros.times:
+  en: times
+  ja: 回
+macros.add:
+  en: Add key
+  ja: キーを追加
+macros.count_of:
+  en: "%{count} of %{max}"
+  ja: "%{count} / %{max}"
+macros.clear:
+  en: Remove all
+  ja: すべて削除
+macros.undo:
+  en: Undo
+  ja: 元に戻す
+macros.empty:
+  en: Until it has events, keys that run this macro do nothing.
+  ja: イベントを追加するまで、このマクロを実行するキーは何もしません。
+macros.column.action:
+  en: Action
+  ja: 動作
+macros.column.target:
+  en: Key
+  ja: キー
+macros.column.delay:
+  en: Wait after
+  ja: 次までの待ち時間
+macros.press:
+  en: Press
+  ja: 押す
+macros.release:
+  en: Release
+  ja: 離す
+macros.ms:
+  en: ms
+  ja: ms
+macros.action_of:
+  en: Action of event %{step}
+  ja: "イベント %{step} の動作"
+macros.target_of:
+  en: Key of event %{step}
+  ja: "イベント %{step} のキー"
+macros.delay_of:
+  en: Wait after event %{step}
+  ja: "イベント %{step} の後の待ち時間"
+macros.move_up_of:
+  en: Move event %{step} up
+  ja: "イベント %{step} を上へ移動"
+macros.move_down_of:
+  en: Move event %{step} down
+  ja: "イベント %{step} を下へ移動"
+macros.remove:
+  en: Remove
+  ja: 削除
+macros.remove_of:
+  en: Remove event %{step}
+  ja: "イベント %{step} を削除"
 
 socd.title:
   en: SOCD

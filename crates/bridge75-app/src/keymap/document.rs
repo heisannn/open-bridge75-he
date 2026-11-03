@@ -1,21 +1,21 @@
 //! The keymap of the connected keyboard as this app knows it.
 //!
 //! The keyboard can't report its keymap, so when it connects the app shows the keymap it last
-//! wrote to that keyboard ([`KeymapStore`]), or the default keymap if it never wrote one. Every
+//! wrote to that keyboard ([`KeyboardStore`]), or the default keymap if it never wrote one. Every
 //! change is shown at once and both layers are written in full, as the keyboard only saves
 //! them together. Changes made while a write is in flight are written together once it ends,
 //! so a quick series of changes does not queue one flash write each. A keymap is stored once
 //! the keyboard has taken it.
 
 use bridge75_core::keymap::{KeyAction, Layer};
-use bridge75_core::matrix::{KeyBitmap, KeyPos};
+use bridge75_core::matrix::{KeyBitmap, KeyPos, LAYOUT};
 use bridge75_core::profile::KeymapProfile;
 use gpui_kit::{Context, Entity, SharedString, Subscription, Task};
 
 use super::layers::{Change, KeyLayers, UndoStack};
-use super::store::{KeymapStore, keyboard_id};
 use crate::document::Loadable;
 use crate::session::{ConnectionId, RequestError, Session, SessionEvent, SessionState};
+use crate::store::{KeyboardStore, keyboard_id};
 
 /// The keymap of one connected keyboard.
 pub struct LoadedKeymap {
@@ -66,11 +66,24 @@ impl LoadedKeymap {
     pub fn is_changed(&self) -> bool {
         self.layers.is_changed()
     }
+
+    /// The keys that run macro `index`, base layer first, in the order of the layout. Keys the
+    /// keyboard fixes on the Fn layer are left out, as it ignores what they are given.
+    pub fn keys_running_macro(&self, index: u8) -> Vec<(Layer, KeyPos)> {
+        [Layer::Base, Layer::Fn]
+            .into_iter()
+            .flat_map(|layer| LAYOUT.iter().map(move |key| (layer, key.pos)))
+            .filter(|(layer, pos)| {
+                !self.is_fixed(*layer, *pos)
+                    && matches!(self.get(*layer, *pos), KeyAction::Macro { index: i, .. } if i == index)
+            })
+            .collect()
+    }
 }
 
 pub struct KeymapDocument {
     session: Entity<Session>,
-    store: KeymapStore,
+    store: KeyboardStore,
     /// The connection the keymap belongs to.
     connection: Option<ConnectionId>,
     keymap: Loadable<LoadedKeymap>,
@@ -88,7 +101,7 @@ pub struct KeymapDocument {
 }
 
 impl KeymapDocument {
-    pub fn new(session: Entity<Session>, store: KeymapStore, cx: &mut Context<Self>) -> Self {
+    pub fn new(session: Entity<Session>, store: KeyboardStore, cx: &mut Context<Self>) -> Self {
         let subscription = cx.subscribe(&session, |this, _, event, cx| match event {
             SessionEvent::Connected(connection) => this.load(*connection, cx),
             SessionEvent::Disconnected => this.clear(cx),
@@ -152,7 +165,7 @@ impl KeymapDocument {
         };
         let keyboard = keyboard_id(serial.as_deref());
         let stored = match self.store.load(&keyboard) {
-            Ok(stored) => stored,
+            Ok(profile) => profile.and_then(|p| p.keymap),
             Err(e) => {
                 self.keymap = Loadable::Failed(e.to_string().into());
                 self._load = None;
@@ -291,7 +304,7 @@ impl KeymapDocument {
                     keymap.stored = true;
                     self.save_error = self
                         .store
-                        .save(&keymap.keyboard, &profile)
+                        .update(&keymap.keyboard, |p| p.keymap = Some(profile))
                         .err()
                         .map(|e| e.to_string().into());
                 }
@@ -313,7 +326,7 @@ impl KeymapDocument {
     pub fn for_test(
         stored: Option<KeymapProfile>,
         fixed: KeyBitmap,
-        store: KeymapStore,
+        store: KeyboardStore,
         cx: &mut Context<Self>,
     ) -> Self {
         use gpui_kit::AppContext as _;
@@ -354,7 +367,7 @@ mod tests {
     /// A loaded document whose writes never run: these tests hand in the results themselves.
     fn loaded(cx: &mut TestAppContext) -> Entity<KeymapDocument> {
         let fixed: KeyBitmap = [pos("f1")].into_iter().collect();
-        cx.new(|cx| KeymapDocument::for_test(None, fixed, KeymapStore::none(), cx))
+        cx.new(|cx| KeymapDocument::for_test(None, fixed, KeyboardStore::none(), cx))
     }
 
     fn get(document: &KeymapDocument, layer: Layer, id: &str) -> KeyAction {
@@ -453,7 +466,7 @@ mod tests {
         let mut stored = KeymapProfile::default();
         stored.base.insert(pos("caps"), key("lctrl"));
         let document = cx.new(|cx| {
-            KeymapDocument::for_test(Some(stored), KeyBitmap::EMPTY, KeymapStore::none(), cx)
+            KeymapDocument::for_test(Some(stored), KeyBitmap::EMPTY, KeyboardStore::none(), cx)
         });
         document.read_with(cx, |document, _| {
             let keymap = document.keymap().loaded().unwrap();

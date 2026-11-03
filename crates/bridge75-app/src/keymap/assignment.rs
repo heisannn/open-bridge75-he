@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 
 use bridge75_core::hid::{Usage, is_modifier};
-use bridge75_core::keymap::{KeyAction, MouseButtons, SystemFn, Wheel};
+use bridge75_core::keymap::{KeyAction, MACRO_SLOTS, MouseButtons, SystemFn, Wheel};
 use gpui_kit::SharedString;
 use rust_i18n::t;
 
@@ -36,10 +36,11 @@ pub enum Category {
     Media,
     Mouse,
     Keyboard,
+    Macros,
 }
 
 impl Category {
-    pub const ALL: [Category; 12] = [
+    pub const ALL: [Category; 13] = [
         Category::General,
         Category::Letters,
         Category::Numbers,
@@ -52,6 +53,7 @@ impl Category {
         Category::Media,
         Category::Mouse,
         Category::Keyboard,
+        Category::Macros,
     ];
 
     pub fn title(self) -> SharedString {
@@ -68,6 +70,7 @@ impl Category {
             Category::Media => t!("keymap.group.media"),
             Category::Mouse => t!("keymap.group.mouse"),
             Category::Keyboard => t!("keymap.group.keyboard"),
+            Category::Macros => t!("keymap.group.macros"),
         }
         .into()
     }
@@ -104,8 +107,33 @@ impl Category {
                 .chain([Wheel::Up, Wheel::Down].map(KeyAction::Wheel))
                 .collect(),
             Category::Keyboard => SystemFn::all().map(KeyAction::System).collect(),
+            Category::Macros => (0..MACRO_SLOTS)
+                .map(|index| KeyAction::Macro {
+                    index,
+                    fallback: Usage::NONE,
+                })
+                .collect(),
         }
     }
+}
+
+/// The sections of the picker that have plain keys, with those keys: what a menu offers when
+/// only a key will do.
+pub fn key_sections() -> Vec<(SharedString, Vec<Usage>)> {
+    Category::ALL
+        .into_iter()
+        .filter_map(|category| {
+            let usages: Vec<Usage> = category
+                .actions()
+                .into_iter()
+                .filter_map(|action| match action {
+                    KeyAction::Key(usage) => Some(usage),
+                    _ => None,
+                })
+                .collect();
+            (!usages.is_empty()).then(|| (category.title(), usages))
+        })
+        .collect()
 }
 
 /// The names of a usage: in full, and as it fits on a keycap.

@@ -1,9 +1,12 @@
 //! Parts every page shares, so the pages line up with one another.
 
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, FontWeight, IntoElement, ParentElement as _, Rems, RenderOnce, SharedString,
-    Styled as _, Window, div, rems,
+    AnyElement, App, Context, Div, ElementId, Entity, FontWeight, Hsla, IntoElement,
+    ParentElement as _, Rems, RenderOnce, SharedString, Styled as _, Window, div, rems,
 };
 
 /// Space between the edge of a page and its content.
@@ -102,4 +105,74 @@ impl RenderOnce for Field {
                     .map(|description| div().text_xs().text_color(muted).child(description)),
             )
     }
+}
+
+/// A button that shows which of `options` is `current` and opens a menu of them. Picking one
+/// calls `choose` on `owner`. `name` says what is chosen, for screen readers.
+pub fn choice_button<V: 'static, T: Copy + PartialEq + 'static>(
+    id: impl Into<ElementId>,
+    width: Rems,
+    name: SharedString,
+    options: Vec<(T, SharedString)>,
+    current: T,
+    owner: &Entity<V>,
+    choose: impl Fn(&mut V, T, &mut Context<V>) + Copy + 'static,
+) -> AnyElement {
+    let owner = owner.clone();
+    let shown = options
+        .iter()
+        .find(|(value, _)| *value == current)
+        .map(|(_, label)| label.clone())
+        .unwrap_or_default();
+    Button::new(id)
+        .outline()
+        .small()
+        .w(width)
+        .dropdown_caret(true)
+        .label(shown.clone())
+        .accessibility_label(SharedString::from(format!("{name}: {shown}")))
+        .dropdown_menu(move |menu, window, _| {
+            options.iter().fold(menu, |menu, (value, label)| {
+                let value = *value;
+                menu.item(
+                    PopupMenuItem::new(label.clone())
+                        .checked(value == current)
+                        .on_click(window.listener_for(&owner, move |this: &mut V, _, _, cx| {
+                            choose(this, value, cx)
+                        })),
+                )
+            })
+        })
+        .into_any_element()
+}
+
+/// A message about a whole page, such as a failed write, with what can be done about it.
+pub fn notice(
+    icon: Option<(IconName, Hsla)>,
+    message: SharedString,
+    detail: Option<SharedString>,
+    action: Option<Button>,
+    cx: &App,
+) -> Div {
+    let muted = cx.theme().muted_foreground;
+    v_flex()
+        .gap_2()
+        .items_start()
+        .child(
+            v_flex()
+                .gap_1()
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .text_sm()
+                        .when_some(icon, |this, (icon, color)| {
+                            this.child(Icon::new(icon).small().text_color(color))
+                        })
+                        .child(message),
+                )
+                .when_some(detail, |this, detail| {
+                    this.child(div().text_xs().text_color(muted).child(detail))
+                }),
+        )
+        .children(action)
 }

@@ -40,10 +40,10 @@ See [docs/official-app.md](docs/official-app.md) for details.
 - [x] Keymap (base and Fn layers): kept on this computer for each keyboard, since the keyboard cannot report it
 - [x] SOCD: pairs, the behavior when both keys are held, and the SOCD switch
 - [x] Debounce, polling rate and sleep time
-- [ ] Macros
+- [x] Macros: ten macros of key and mouse button presses and releases, how each repeats, and the keymap entries that run them; kept on this computer for each keyboard, since the keyboard cannot report them
 - [ ] Advanced keys (DKS, Mod-Tap, Toggle)
 - [ ] Open and save TOML profiles
-- [ ] Remember the macros and advanced keys of each keyboard (the keyboard cannot report them)
+- [ ] Remember the advanced keys of each keyboard (the keyboard cannot report them)
 - [ ] Import settings from the official configurator
 
 ## Crates

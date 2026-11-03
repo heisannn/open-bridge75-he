@@ -7,7 +7,6 @@
 pub(crate) mod assignment;
 mod document;
 mod layers;
-mod store;
 
 use bridge75_core::hid::Usage;
 use bridge75_core::keymap::{KeyAction, Layer};
@@ -40,13 +39,13 @@ use crate::document::Loadable;
 use crate::keyboard::{self, Direction, KeyboardView};
 use crate::page::{self, Field, PageHeader};
 use crate::session::Session;
+use crate::store::KeyboardStore;
 use assignment::{
     COMBO_MODIFIERS, Category, MAX_COMBO_MODIFIERS, accepts_modifiers, label, modifier_name,
     short_label, split_modifiers, with_modifiers,
 };
 pub use document::KeymapDocument;
 use layers::default_action;
-pub use store::KeymapStore;
 
 actions!(
     keymap,
@@ -91,7 +90,7 @@ pub fn init(cx: &mut App) {
 
 /// Creates the keymap document for `session`.
 pub fn new(session: Entity<Session>, cx: &mut App) -> Entity<KeymapDocument> {
-    cx.new(|cx| KeymapDocument::new(session, KeymapStore::new(), cx))
+    cx.new(|cx| KeymapDocument::new(session, KeyboardStore::new(), cx))
 }
 
 fn layer_label(layer: Layer) -> SharedString {
@@ -102,11 +101,16 @@ fn layer_label(layer: Layer) -> SharedString {
     .into()
 }
 
-/// The menu entry of `action`: the key, without the modifiers held with it.
+/// The menu entry of `action`: the key, without the modifiers held with it, or the macro,
+/// without the key it sends when the macro is empty.
 fn menu_value(action: KeyAction) -> KeyAction {
-    match split_modifiers(action) {
-        Some((key, _)) => KeyAction::Key(key),
-        None => action,
+    match (action, split_modifiers(action)) {
+        (_, Some((key, _))) => KeyAction::Key(key),
+        (KeyAction::Macro { index, .. }, None) => KeyAction::Macro {
+            index,
+            fallback: Usage::NONE,
+        },
+        _ => action,
     }
 }
 
@@ -540,28 +544,8 @@ impl KeymapPage {
         action: Option<Button>,
         cx: &App,
     ) -> AnyElement {
-        let muted = cx.theme().muted_foreground;
-        v_flex()
+        page::notice(icon, message, detail, action, cx)
             .w(keyboard::WIDTH)
-            .gap_2()
-            .items_start()
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .text_sm()
-                            .when_some(icon, |this, (icon, color)| {
-                                this.child(Icon::new(icon).small().text_color(color))
-                            })
-                            .child(message),
-                    )
-                    .when_some(detail, |this, detail| {
-                        this.child(div().text_xs().text_color(muted).child(detail))
-                    }),
-            )
-            .children(action)
             .into_any_element()
     }
 
@@ -833,7 +817,7 @@ mod tests {
             gpui_kit::open_window(options, cx, |window, cx| {
                 let fixed: KeyBitmap = [pos("f1")].into_iter().collect();
                 let keymap =
-                    cx.new(|cx| KeymapDocument::for_test(None, fixed, KeymapStore::none(), cx));
+                    cx.new(|cx| KeymapDocument::for_test(None, fixed, KeyboardStore::none(), cx));
                 document = Some(keymap.clone());
                 cx.new(|cx| KeymapPage::new(keymap, window, cx))
             })

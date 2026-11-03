@@ -28,7 +28,7 @@ use rust_i18n::t;
 
 use crate::document::Loadable;
 use crate::keyboard;
-use crate::keymap::assignment::{Category, label, short_label};
+use crate::keymap::assignment::{key_sections, label, short_label};
 use crate::page::{self, Field, PageHeader};
 pub use document::{SocdDocument, new};
 use settings::SocdState;
@@ -112,24 +112,6 @@ fn behavior_label(behavior: SocdBehavior, pair: &SocdPair) -> SharedString {
         SocdBehavior::Neutral => t!("socd.behavior.neutral"),
     }
     .into()
-}
-
-/// The sections of the key menu: every section of the keymap picker that has plain keys.
-fn key_sections() -> Vec<(SharedString, Vec<Usage>)> {
-    Category::ALL
-        .into_iter()
-        .filter_map(|category| {
-            let usages: Vec<Usage> = category
-                .actions()
-                .into_iter()
-                .filter_map(|action| match action {
-                    KeyAction::Key(usage) => Some(usage),
-                    _ => None,
-                })
-                .collect();
-            (!usages.is_empty()).then(|| (category.title(), usages))
-        })
-        .collect()
 }
 
 /// Which key of a pair.
@@ -304,46 +286,6 @@ impl SocdPage {
             .into_any_element()
     }
 
-    /// A button that opens a menu of `options`, one of which is `current`.
-    fn render_choice<T: Copy + PartialEq + 'static>(
-        id: (&'static str, usize),
-        width: Rems,
-        name: SharedString,
-        options: Vec<(T, SharedString)>,
-        current: T,
-        choose: impl Fn(&mut Self, T, &mut Context<Self>) + Copy + 'static,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let page = cx.entity();
-        let shown = options
-            .iter()
-            .find(|(value, _)| *value == current)
-            .map(|(_, label)| label.clone())
-            .unwrap_or_default();
-        Button::new(id)
-            .outline()
-            .small()
-            .w(width)
-            .dropdown_caret(true)
-            .label(shown.clone())
-            .accessibility_label(SharedString::from(format!("{name}: {shown}")))
-            .dropdown_menu(move |menu, window, _| {
-                options.iter().fold(menu, |menu, (value, label)| {
-                    let value = *value;
-                    menu.item(
-                        PopupMenuItem::new(label.clone())
-                            .checked(value == current)
-                            .on_click(
-                                window.listener_for(&page, move |this: &mut Self, _, _, cx| {
-                                    choose(this, value, cx)
-                                }),
-                            ),
-                    )
-                })
-            })
-            .into_any_element()
-    }
-
     fn render_header_row(&self, cx: &App) -> impl IntoElement {
         let cell =
             |width: Rems, text: SharedString| div().w(width).flex_none().truncate().child(text);
@@ -363,7 +305,8 @@ impl SocdPage {
         let pair = state.pair(index);
         let active = state.is_active(index);
         let muted = cx.theme().muted_foreground;
-        let behavior = Self::render_choice(
+        let page = cx.entity();
+        let behavior = page::choice_button(
             ("socd-behavior", index),
             BEHAVIOR_WIDTH,
             t!("socd.behavior_of", pair = index).into(),
@@ -371,19 +314,21 @@ impl SocdPage {
                 .map(|behavior| (behavior, behavior_label(behavior, &pair)))
                 .to_vec(),
             pair.behavior,
-            move |this, behavior, cx| {
+            &page,
+            move |this: &mut Self, behavior, cx| {
                 this.edit_pair(index, |pair| SocdPair { behavior, ..pair }, cx)
             },
-            cx,
         );
-        let mode = Self::render_choice(
+        let mode = page::choice_button(
             ("socd-mode", index),
             MODE_WIDTH,
             t!("socd.mode_of", pair = index).into(),
             MODES.map(|mode| (mode, mode_label(mode))).to_vec(),
             pair.mode,
-            move |this, mode, cx| this.edit_pair(index, |pair| SocdPair { mode, ..pair }, cx),
-            cx,
+            &page,
+            move |this: &mut Self, mode, cx| {
+                this.edit_pair(index, |pair| SocdPair { mode, ..pair }, cx)
+            },
         );
         let state = if active {
             Tag::success()

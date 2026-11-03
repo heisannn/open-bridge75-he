@@ -22,6 +22,7 @@ use crate::document::{DocumentEvent, KeyboardDocument};
 use crate::general::{GeneralDocument, GeneralSection};
 use crate::keyboard;
 use crate::keymap::{KeymapDocument, KeymapPage};
+use crate::macros::{MacroDocument, MacroPage};
 use crate::monitor::MonitorPage;
 use crate::overview::OverviewPage;
 use crate::page;
@@ -37,6 +38,7 @@ actions!(
         ShowOverview,
         ShowTrigger,
         ShowKeymap,
+        ShowMacros,
         ShowSocd,
         ShowMonitor,
         ShowCalibration,
@@ -64,23 +66,35 @@ pub fn init(cx: &mut App) {
             KeyBinding::new("cmd-1", ShowOverview, Some(CONTEXT)),
             KeyBinding::new("cmd-2", ShowTrigger, Some(CONTEXT)),
             KeyBinding::new("cmd-3", ShowKeymap, Some(CONTEXT)),
-            KeyBinding::new("cmd-4", ShowSocd, Some(CONTEXT)),
-            KeyBinding::new("cmd-5", ShowMonitor, Some(CONTEXT)),
-            KeyBinding::new("cmd-6", ShowCalibration, Some(CONTEXT)),
-            KeyBinding::new("cmd-7", ShowPreferences, Some(CONTEXT)),
+            KeyBinding::new("cmd-4", ShowMacros, Some(CONTEXT)),
+            KeyBinding::new("cmd-5", ShowSocd, Some(CONTEXT)),
+            KeyBinding::new("cmd-6", ShowMonitor, Some(CONTEXT)),
+            KeyBinding::new("cmd-7", ShowCalibration, Some(CONTEXT)),
+            KeyBinding::new("cmd-8", ShowPreferences, Some(CONTEXT)),
         ]
     } else {
         [
             KeyBinding::new("ctrl-1", ShowOverview, Some(CONTEXT)),
             KeyBinding::new("ctrl-2", ShowTrigger, Some(CONTEXT)),
             KeyBinding::new("ctrl-3", ShowKeymap, Some(CONTEXT)),
-            KeyBinding::new("ctrl-4", ShowSocd, Some(CONTEXT)),
-            KeyBinding::new("ctrl-5", ShowMonitor, Some(CONTEXT)),
-            KeyBinding::new("ctrl-6", ShowCalibration, Some(CONTEXT)),
-            KeyBinding::new("ctrl-7", ShowPreferences, Some(CONTEXT)),
+            KeyBinding::new("ctrl-4", ShowMacros, Some(CONTEXT)),
+            KeyBinding::new("ctrl-5", ShowSocd, Some(CONTEXT)),
+            KeyBinding::new("ctrl-6", ShowMonitor, Some(CONTEXT)),
+            KeyBinding::new("ctrl-7", ShowCalibration, Some(CONTEXT)),
+            KeyBinding::new("ctrl-8", ShowPreferences, Some(CONTEXT)),
         ]
     };
     cx.bind_keys(bindings);
+}
+
+/// What the pages show and edit of the connected keyboard, each owned by its feature.
+#[non_exhaustive]
+pub struct Documents {
+    pub keyboard: Entity<KeyboardDocument>,
+    pub keymap: Entity<KeymapDocument>,
+    pub macros: Entity<MacroDocument>,
+    pub socd: Entity<SocdDocument>,
+    pub general: Entity<GeneralDocument>,
 }
 
 /// Repeated failures of one kind share one notification.
@@ -92,6 +106,7 @@ pub struct Shell {
     page: Page,
     trigger: Entity<TriggerPage>,
     keymap: Entity<KeymapPage>,
+    macros: Entity<MacroPage>,
     socd: Entity<SocdPage>,
     monitor: Entity<MonitorPage>,
     calibration: Entity<CalibrationPage>,
@@ -104,14 +119,19 @@ pub struct Shell {
 impl Shell {
     pub fn new(
         session: Entity<Session>,
-        document: Entity<KeyboardDocument>,
-        keymap: Entity<KeymapDocument>,
-        socd: Entity<SocdDocument>,
-        general: Entity<GeneralDocument>,
+        documents: Documents,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let Documents {
+            keyboard: document,
+            keymap,
+            macros,
+            socd,
+            general,
+        } = documents;
         let trigger = cx.new(|cx| TriggerPage::new(document.clone(), window, cx));
+        let macros = cx.new(|cx| MacroPage::new(macros, keymap.clone(), window, cx));
         let keymap = cx.new(|cx| KeymapPage::new(keymap, window, cx));
         let socd_page = cx.new(|cx| SocdPage::new(socd.clone(), cx));
         let monitor = cx.new(|cx| MonitorPage::new(session.clone(), cx));
@@ -146,6 +166,7 @@ impl Shell {
             page: Page::Overview,
             trigger,
             keymap,
+            macros,
             socd: socd_page,
             monitor,
             calibration,
@@ -210,6 +231,9 @@ impl Shell {
             Page::Keymap => self
                 .keymap
                 .update(cx, |keymap, cx| keymap.focus(window, cx)),
+            Page::Macros => self
+                .macros
+                .update(cx, |macros, cx| macros.focus(window, cx)),
             Page::Socd => self.socd.update(cx, |socd, cx| socd.open(window, cx)),
             Page::Calibration => self
                 .calibration
@@ -270,6 +294,7 @@ impl Shell {
                 .into_any_element(),
             Page::Trigger => self.trigger.clone().into_any_element(),
             Page::Keymap => self.keymap.clone().into_any_element(),
+            Page::Macros => self.macros.clone().into_any_element(),
             Page::Socd => self.socd.clone().into_any_element(),
             Page::Monitor => self.monitor.clone().into_any_element(),
             Page::Calibration => self.calibration.clone().into_any_element(),
@@ -313,6 +338,9 @@ impl Render for Shell {
             )
             .on_action(
                 cx.listener(|this, _: &ShowKeymap, window, cx| this.open(Page::Keymap, window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ShowMacros, window, cx| this.open(Page::Macros, window, cx)),
             )
             .on_action(
                 cx.listener(|this, _: &ShowSocd, window, cx| this.open(Page::Socd, window, cx)),
@@ -385,6 +413,7 @@ mod shortcut_tests {
             init(cx);
             crate::trigger::init(cx);
             crate::keymap::init(cx);
+            crate::macros::init(cx);
             crate::socd::init(cx);
             crate::calibration::init(cx);
             cx.set_global(Preferences::default());
@@ -401,11 +430,14 @@ mod shortcut_tests {
                     KeymapDocument::for_test(
                         None,
                         Default::default(),
-                        crate::keymap::KeymapStore::none(),
+                        crate::store::KeyboardStore::none(),
                         cx,
                     )
                 });
                 keymap_document = Some(keymap.clone());
+                let macros = cx.new(|cx| {
+                    MacroDocument::for_test(None, crate::store::KeyboardStore::none(), cx)
+                });
                 let socd = cx.new(|cx| {
                     SocdDocument::for_test(
                         Default::default(),
@@ -420,7 +452,16 @@ mod shortcut_tests {
                     GeneralDocument::for_test(crate::general::GeneralSettings::DEFAULT, cx)
                 });
                 let session = cx.new(|_| Session::detached());
-                cx.new(|cx| Shell::new(session, document, keymap, socd, general, window, cx))
+                cx.new(|cx| {
+                    let documents = Documents {
+                        keyboard: document,
+                        keymap,
+                        macros,
+                        socd,
+                        general,
+                    };
+                    Shell::new(session, documents, window, cx)
+                })
             })
             .unwrap()
         });
@@ -444,10 +485,11 @@ mod shortcut_tests {
             for (key, page) in [
                 ("2", Page::Trigger),
                 ("3", Page::Keymap),
-                ("4", Page::Socd),
-                ("5", Page::Monitor),
-                ("6", Page::Calibration),
-                ("7", Page::Preferences),
+                ("4", Page::Macros),
+                ("5", Page::Socd),
+                ("6", Page::Monitor),
+                ("7", Page::Calibration),
+                ("8", Page::Preferences),
                 ("1", Page::Overview),
             ] {
                 window.press(&format!("{modifier}-{key}"), cx);
@@ -463,7 +505,7 @@ mod shortcut_tests {
         let modifier = modifier(cx);
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
-            window.press(&format!("{modifier}-6"), cx);
+            window.press(&format!("{modifier}-7"), cx);
             let calibration = shell.read(cx).calibration.clone();
             calibration.update(cx, |calibration, cx| calibration.begin_for_test(cx));
             window.render_frame(cx);
