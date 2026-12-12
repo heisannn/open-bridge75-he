@@ -67,17 +67,26 @@ impl LoadedKeymap {
         self.layers.is_changed()
     }
 
-    /// The keys that run macro `index`, base layer first, in the order of the layout. Keys the
+    /// The keys `sends` holds for, base layer first, in the order of the layout. Keys the
     /// keyboard fixes on the Fn layer are left out, as it ignores what they are given.
-    pub fn keys_running_macro(&self, index: u8) -> Vec<(Layer, KeyPos)> {
+    fn keys_sending(&self, sends: impl Fn(KeyAction) -> bool) -> Vec<(Layer, KeyPos)> {
         [Layer::Base, Layer::Fn]
             .into_iter()
             .flat_map(|layer| LAYOUT.iter().map(move |key| (layer, key.pos)))
-            .filter(|(layer, pos)| {
-                !self.is_fixed(*layer, *pos)
-                    && matches!(self.get(*layer, *pos), KeyAction::Macro { index: i, .. } if i == index)
-            })
+            .filter(|(layer, pos)| !self.is_fixed(*layer, *pos) && sends(self.get(*layer, *pos)))
             .collect()
+    }
+
+    /// The keys that run macro `index`.
+    pub fn keys_running_macro(&self, index: u8) -> Vec<(Layer, KeyPos)> {
+        self.keys_sending(
+            |action| matches!(action, KeyAction::Macro { index: i, .. } if i == index),
+        )
+    }
+
+    /// The keys that run the advanced key in `slot`.
+    pub fn keys_running_advanced(&self, slot: u8) -> Vec<(Layer, KeyPos)> {
+        self.keys_sending(|action| action == KeyAction::Advanced(slot))
     }
 }
 

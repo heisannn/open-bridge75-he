@@ -7,6 +7,7 @@
 use gpui_kit::base::{Button, Decrement, Increment, StepAction, step_value};
 use gpui_kit::component::input::{Input, InputState, MaskPattern};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, Context, Entity, Hsla, InteractiveElement as _, IntoElement, KeyBinding,
     ParentElement as _, Rems, RenderOnce, SharedString, StatefulInteractiveElement as _,
@@ -15,7 +16,7 @@ use gpui_kit::{
 use rust_i18n::t;
 
 /// Key context of the field.
-const CONTEXT: &str = "MacroNumberField";
+const CONTEXT: &str = "NumberField";
 
 pub fn init(cx: &mut App) {
     cx.bind_keys([
@@ -79,7 +80,8 @@ pub struct NumberField {
 }
 
 impl NumberField {
-    /// `name` says what the number is, for screen readers. `unit` is shown after the number.
+    /// `name` says what the number is, for screen readers. `unit` is shown after the number,
+    /// unless it is empty.
     pub fn new(
         state: &Entity<InputState>,
         range: NumberRange,
@@ -102,12 +104,12 @@ impl NumberField {
         let (id, name, icon) = match action {
             StepAction::Decrement => (
                 "number-field-decrease",
-                t!("macros.decrease"),
+                t!("number_field.decrease"),
                 IconName::Minus,
             ),
             StepAction::Increment => (
                 "number-field-increase",
-                t!("macros.increase"),
+                t!("number_field.increase"),
                 IconName::Plus,
             ),
         };
@@ -143,12 +145,14 @@ impl RenderOnce for NumberField {
             .suffix(
                 h_flex()
                     .gap_1()
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(self.unit),
-                    )
+                    .when(!self.unit.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(self.unit),
+                        )
+                    })
                     .child(increase),
             );
         let (up, down) = (self.state.clone(), self.state);

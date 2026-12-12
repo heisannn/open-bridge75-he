@@ -21,6 +21,9 @@ nav.keymap:
 nav.macros:
   en: Macros
   ja: マクロ
+nav.advanced:
+  en: Advanced keys
+  ja: アドバンスドキー
 nav.socd:
   en: SOCD
   ja: SOCD
@@ -337,6 +340,9 @@ keymap.group.keyboard:
 keymap.group.macros:
   en: Macros
   ja: マクロ
+keymap.group.advanced:
+  en: Advanced keys
+  ja: アドバンスドキー
 keymap.key.space:
   en: Space
   ja: スペース
@@ -596,12 +602,6 @@ macros.count:
 macros.times:
   en: times
   ja: 回
-macros.increase:
-  en: Increase
-  ja: 増やす
-macros.decrease:
-  en: Decrease
-  ja: 減らす
 macros.add:
   en: Add key
   ja: キーを追加
@@ -656,6 +656,131 @@ macros.remove:
 macros.remove_of:
   en: Remove event %{step}
   ja: "イベント %{step} を削除"
+
+number_field.increase:
+  en: Increase
+  ja: 増やす
+number_field.decrease:
+  en: Decrease
+  ja: 減らす
+
+advanced.title:
+  en: Advanced keys
+  ja: アドバンスドキー
+advanced.not_written:
+  en: The keyboard can't report its advanced keys, and this app hasn't written any to it yet, so they are shown empty. Changing one writes all forty and replaces advanced keys made with other apps.
+  ja: キーボードからはアドバンスドキーを読み取れず、このアプリはまだこのキーボードに書き込んでいないため、空の状態で表示しています。変更すると 40 個すべてを書き込むので、ほかのアプリで作ったアドバンスドキーは置き換わります。
+advanced.load_failed:
+  en: Couldn't read the advanced keys saved on this computer.
+  ja: このコンピューターに保存したアドバンスドキーを読み込めませんでした。
+advanced.retry:
+  en: Try again
+  ja: 再試行
+advanced.write_failed:
+  en: Couldn't write the advanced keys. The keyboard may not have the ones shown. Check the USB cable and write them again.
+  ja: アドバンスドキーを書き込めませんでした。表示中の内容がキーボードに反映されていない可能性があります。USB ケーブルを確認して、もう一度書き込んでください。
+advanced.write_again:
+  en: Write again
+  ja: もう一度書き込む
+advanced.save_failed:
+  en: The keyboard has the advanced keys, but they couldn't be saved on this computer. Next time, the app may show older ones.
+  ja: アドバンスドキーはキーボードに書き込みましたが、このコンピューターに保存できませんでした。次回は古い内容が表示される場合があります。
+advanced.described:
+  en: "%{name}: %{what}"
+  ja: "%{name}: %{what}"
+advanced.keys:
+  en: "Run by %{keys}"
+  ja: "実行するキー: %{keys}"
+advanced.key_on_fn:
+  en: "Fn+%{key}"
+  ja: "Fn+%{key}"
+advanced.key_separator:
+  en: ", "
+  ja: "、"
+advanced.no_keys:
+  en: No key runs this. Assign it to a key on the Keymap page.
+  ja: これを実行するキーはありません。「キーマップ」ページでキーに割り当ててください。
+advanced.empty:
+  en: Until it has a type, keys that run this do nothing.
+  ja: 種類を選ぶまで、これを実行するキーは何もしません。
+advanced.kind:
+  en: Type
+  ja: 種類
+advanced.kind.empty:
+  en: Not used
+  ja: 未使用
+advanced.kind.mod_tap:
+  en: Mod-Tap
+  ja: Mod-Tap
+advanced.kind.toggle:
+  en: Toggle
+  ja: Toggle
+advanced.kind.dks:
+  en: DKS
+  ja: DKS
+advanced.undo:
+  en: Undo
+  ja: 元に戻す
+advanced.tap:
+  en: Tap
+  ja: タップ
+advanced.hold:
+  en: Hold
+  ja: ホールド
+advanced.hold_time:
+  en: Hold time
+  ja: ホールド時間
+advanced.ms:
+  en: ms
+  ja: ms
+advanced.mod_tap.description:
+  en: Held for the hold time, the key sends Hold; released sooner, it sends Tap. Press and release follow the key's actuation and release points on the Trigger page.
+  ja: ホールド時間まで押し続けるとホールドを、それより早く離すとタップを送ります。押した・離したの判定には、「トリガー」ページにあるこのキーの作動位置とリリース位置を使います。
+advanced.toggle.key:
+  en: Key
+  ja: キー
+advanced.toggle.description:
+  en: Each time the switch passes its actuation point, the key is pressed if it was released and released if it was pressed.
+  ja: スイッチが作動位置を超えるたびに、離れていれば押し、押されていれば離します。
+advanced.dks.key:
+  en: Key
+  ja: キー
+advanced.dks.point:
+  en: Point (mm)
+  ja: 位置 (mm)
+advanced.dks.description:
+  en: Each key does what its row says as the switch passes each point. Stages 1 and 2 happen on the way down, stages 3 and 4 on the way back up.
+  ja: スイッチが各位置を通過すると、各キーは行に設定した動作をします。段階 1 と 2 は押し込むとき、段階 3 と 4 は戻るときです。
+advanced.dks.actions:
+  en: Tap releases the key, presses it and releases it. Re-press releases it and presses it, leaving it pressed.
+  ja: タップは、キーを離して押してから離します。押し直しは、キーを離して押し、押したままにします。
+advanced.stage_down:
+  en: "Stage %{stage} ↓"
+  ja: "段階 %{stage} ↓"
+advanced.stage_up:
+  en: "Stage %{stage} ↑"
+  ja: "段階 %{stage} ↑"
+advanced.point_of:
+  en: Point of stage %{stage}
+  ja: "段階 %{stage} の位置"
+advanced.row_key:
+  en: Key of row %{row}
+  ja: "%{row} 行目のキー"
+advanced.stage_of:
+  en: Stage %{stage} of row %{row}
+  ja: "%{row} 行目の段階 %{stage}"
+advanced.action.release:
+  en: Release
+  ja: 離す
+advanced.action.tap:
+  en: Tap
+  ja: タップ
+advanced.action.hold:
+  en: Hold
+  ja: ホールド
+advanced.action.repress:
+  en: Re-press
+  ja: 押し直し
 
 socd.title:
   en: SOCD

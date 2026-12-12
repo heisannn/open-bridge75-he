@@ -2,12 +2,13 @@
 //!
 //! Each module is one capability with its state and views. The [`shell`] composes them into the
 //! window; [`session`] owns the connection to the keyboard; [`document`] holds the keyboard's
-//! settings that the pages edit. The keymap and the macros can't be read from the keyboard, so
-//! [`keymap`] and [`macros`] keep their own documents of what the app wrote, which [`store`]
-//! keeps on this computer.
+//! settings that the pages edit. The keymap, the macros and the advanced keys can't be read from
+//! the keyboard, so [`keymap`], [`macros`] and [`advanced`] keep their own documents of what the
+//! app wrote, which [`store`] keeps on this computer.
 
 rust_i18n::i18n!("locales", fallback = "en");
 
+mod advanced;
 mod assets;
 mod calibration;
 mod document;
@@ -16,6 +17,7 @@ mod keyboard;
 mod keymap;
 mod macros;
 mod monitor;
+mod number_field;
 mod overview;
 mod page;
 mod preferences;
@@ -73,6 +75,8 @@ pub fn run() {
             trigger::init(cx);
             keymap::init(cx);
             macros::init(cx);
+            advanced::init(cx);
+            number_field::init(cx);
             socd::init(cx);
             calibration::init(cx);
             init_quit(cx);
@@ -81,6 +85,7 @@ pub fn run() {
             let document = document::new(session.clone(), cx);
             let keymap = keymap::new(session.clone(), cx);
             let macros = macros::new(session.clone(), cx);
+            let advanced = advanced::new(session.clone(), cx);
             let socd = socd::new(session.clone(), cx);
             let general = general::new(session.clone(), cx);
             // Window geometry is a platform boundary, so it is given in pixels.
@@ -96,6 +101,7 @@ pub fn run() {
                         keyboard: document,
                         keymap,
                         macros,
+                        advanced,
                         socd,
                         general,
                     };

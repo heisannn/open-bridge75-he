@@ -13,6 +13,7 @@ gpui_kit::assets::icon_assets!(
         Crosshair,
         Gauge,
         Keyboard,
+        Layers,
         ListVideo,
         Lock,
         Trash

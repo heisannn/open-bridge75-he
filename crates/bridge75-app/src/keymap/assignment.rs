@@ -6,7 +6,9 @@
 use std::borrow::Cow;
 
 use bridge75_core::hid::{Usage, is_modifier};
-use bridge75_core::keymap::{KeyAction, MACRO_SLOTS, MouseButtons, SystemFn, Wheel};
+use bridge75_core::keymap::{
+    ADVANCED_SLOTS, KeyAction, MACRO_SLOTS, MouseButtons, SystemFn, Wheel,
+};
 use gpui_kit::SharedString;
 use rust_i18n::t;
 
@@ -37,10 +39,11 @@ pub enum Category {
     Mouse,
     Keyboard,
     Macros,
+    Advanced,
 }
 
 impl Category {
-    pub const ALL: [Category; 13] = [
+    pub const ALL: [Category; 14] = [
         Category::General,
         Category::Letters,
         Category::Numbers,
@@ -54,6 +57,7 @@ impl Category {
         Category::Mouse,
         Category::Keyboard,
         Category::Macros,
+        Category::Advanced,
     ];
 
     pub fn title(self) -> SharedString {
@@ -71,6 +75,7 @@ impl Category {
             Category::Mouse => t!("keymap.group.mouse"),
             Category::Keyboard => t!("keymap.group.keyboard"),
             Category::Macros => t!("keymap.group.macros"),
+            Category::Advanced => t!("keymap.group.advanced"),
         }
         .into()
     }
@@ -113,6 +118,7 @@ impl Category {
                     fallback: Usage::NONE,
                 })
                 .collect(),
+            Category::Advanced => (0..ADVANCED_SLOTS).map(KeyAction::Advanced).collect(),
         }
     }
 }

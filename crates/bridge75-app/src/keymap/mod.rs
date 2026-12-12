@@ -35,6 +35,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use crate::advanced::{self, AdvancedDocument};
 use crate::document::Loadable;
 use crate::keyboard::{self, Direction, KeyboardView};
 use crate::page::{self, Field, PageHeader};
@@ -114,6 +115,14 @@ fn menu_value(action: KeyAction) -> KeyAction {
     }
 }
 
+/// The full name of `action`, which for an advanced key says what it does.
+fn describe(advanced: &Entity<AdvancedDocument>, action: KeyAction, cx: &App) -> SharedString {
+    match action {
+        KeyAction::Advanced(slot) => advanced::describe(advanced.read(cx), slot),
+        _ => label(action),
+    }
+}
+
 /// The assignment menu, open beside the key it changes.
 struct AssignmentMenu {
     layer: Layer,
@@ -124,6 +133,8 @@ struct AssignmentMenu {
 
 pub struct KeymapPage {
     document: Entity<KeymapDocument>,
+    /// Says what each advanced key does, where a key is given one.
+    advanced: Entity<AdvancedDocument>,
     layer: Layer,
     selected: Option<KeyPos>,
     menu: Option<AssignmentMenu>,
@@ -138,17 +149,22 @@ pub struct KeymapPage {
 impl KeymapPage {
     pub fn new(
         document: Entity<KeymapDocument>,
+        advanced: Entity<AdvancedDocument>,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         // A menu for a key that can't be changed any more (the keyboard was unplugged) closes.
-        let subscriptions = vec![cx.observe(&document, |this, _, cx| {
-            if this.menu.is_some() && this.editable(cx).is_none() {
-                this.close_menu(cx);
-            }
-        })];
+        let subscriptions = vec![
+            cx.observe(&document, |this, _, cx| {
+                if this.menu.is_some() && this.editable(cx).is_none() {
+                    this.close_menu(cx);
+                }
+            }),
+            cx.observe(&advanced, |_, _, cx| cx.notify()),
+        ];
         KeymapPage {
             document,
+            advanced,
             layer: Layer::Base,
             selected: None,
             menu: None,
@@ -207,6 +223,7 @@ impl KeymapPage {
         let shown = menu_value(current);
         let rem = window.rem_size();
         let board_focus = self.board_focus.clone();
+        let advanced = self.advanced.clone();
         let view = PopupMenu::build(window, cx, move |menu, window, cx| {
             let item = |action: KeyAction, window: &mut Window| {
                 PopupMenuItem::new(label(action))
@@ -235,8 +252,9 @@ impl KeymapPage {
                     continue;
                 }
                 let page = page.clone();
+                let advanced = advanced.clone();
                 menu =
-                    menu.submenu(category.title(), window, cx, move |submenu, window, _| {
+                    menu.submenu(category.title(), window, cx, move |submenu, window, cx| {
                         // Long sections scroll rather than run off the window.
                         let submenu = submenu.scrollable(true).max_h(rems(24.).to_pixels(rem));
                         category
@@ -244,7 +262,7 @@ impl KeymapPage {
                             .into_iter()
                             .fold(submenu, |submenu, action| {
                                 submenu.item(
-                                    PopupMenuItem::new(label(action))
+                                    PopupMenuItem::new(describe(&advanced, action, cx))
                                         .checked(action == shown)
                                         .on_click(window.listener_for(
                                             &page,
@@ -377,13 +395,15 @@ impl KeymapPage {
         let (muted, primary) = (theme.muted_foreground, theme.primary);
         let description: SharedString = match action {
             _ if fixed => format!("{}, {}", key.label, t!("keymap.fixed")).into(),
-            Some(action) => format!("{}, {}", key.label, label(action)).into(),
+            Some(action) => {
+                format!("{}, {}", key.label, describe(&self.advanced, action, cx)).into()
+            }
             None => key.label.into(),
         };
         // A keycap fits only a short name; the tooltip gives the full one.
         let tooltip = action
             .filter(|_| changed && !fixed)
-            .map(label)
+            .map(|action| describe(&self.advanced, action, cx))
             .filter(|full| action.is_some_and(|a| *full != short_label(a)));
         let menu = self
             .menu
@@ -687,7 +707,7 @@ impl KeymapPage {
                                 .mr_2()
                                 .text_sm()
                                 .font_weight(FontWeight::MEDIUM)
-                                .child(label(action)),
+                                .child(describe(&self.advanced, action, cx)),
                         )
                         .child(change)
                         .child(restore),
@@ -819,7 +839,9 @@ mod tests {
                 let keymap =
                     cx.new(|cx| KeymapDocument::for_test(None, fixed, KeyboardStore::none(), cx));
                 document = Some(keymap.clone());
-                cx.new(|cx| KeymapPage::new(keymap, window, cx))
+                let advanced =
+                    cx.new(|cx| AdvancedDocument::for_test(None, KeyboardStore::none(), cx));
+                cx.new(|cx| KeymapPage::new(keymap, advanced, window, cx))
             })
             .unwrap()
         });
@@ -982,6 +1004,23 @@ mod tests {
             assert!(page.read(cx).board_focus.is_focused(window));
             window.press("right", cx);
             assert_eq!(page.read(cx).selected, Some(pos("esc")));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_key_can_run_an_advanced_key(cx: &mut TestAppContext) {
+        let (window, page, document) = open(cx);
+        step(cx, window, |window, cx| window.click("caps", cx));
+        step(cx, window, |window, cx| {
+            let picked = KeyAction::Advanced(39);
+            page.update(cx, |page, cx| page.choose(picked, cx));
+            assert_eq!(assigned(&document, Layer::Base, "caps", cx), picked);
+            let keymap = document.read(cx).keymap().loaded().unwrap();
+            assert_eq!(
+                keymap.keys_running_advanced(39),
+                [(Layer::Base, pos("caps"))]
+            );
+            window.press("escape", cx);
         });
     }
 

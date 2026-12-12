@@ -1,5 +1,5 @@
-//! What this app last wrote to each keyboard and the keyboard can't report: the keymap and the
-//! macros. Kept on this computer. No GPUI.
+//! What this app last wrote to each keyboard and the keyboard can't report: the keymap, the macros
+//! and the advanced keys. Kept on this computer. No GPUI.
 //!
 //! Each keyboard has one profile file, `<config dir>/open-bridge75-he/keyboards/<serial>.toml`,
 //! that `bridge75 profile apply` can also read. Each feature saves only its own section, so the

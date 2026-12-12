@@ -6,7 +6,6 @@
 //! pressed in it.
 
 mod document;
-mod number_field;
 mod slots;
 
 use std::collections::BTreeMap;
@@ -34,11 +33,11 @@ use crate::document::Loadable;
 use crate::keyboard;
 use crate::keymap::KeymapDocument;
 use crate::keymap::assignment::{key_sections, label, short_label};
+use crate::number_field::{NumberField, NumberRange};
 use crate::page::{self, Field, PageHeader};
 use crate::session::Session;
 use crate::store::KeyboardStore;
 pub use document::MacroDocument;
-use number_field::{NumberField, NumberRange};
 use slots::{Edit, EventId, MAX_COUNT, MAX_DELAY, MacroDraft, SLOTS, is_press, target};
 
 actions!(
@@ -97,7 +96,6 @@ const REPEATS: [RepeatMode; 4] = [
 
 /// Binds the page's keyboard shortcuts.
 pub fn init(cx: &mut App) {
-    number_field::init(cx);
     let mac = cx.platform_info().is_mac();
     cx.bind_keys([KeyBinding::new(
         if mac { "cmd-z" } else { "ctrl-z" },
@@ -952,6 +950,7 @@ mod tests {
         let (window, page) = cx.update(|cx| {
             gpui_kit::init(cx);
             init(cx);
+            crate::number_field::init(cx);
             cx.set_global(crate::preferences::Preferences::default());
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds {

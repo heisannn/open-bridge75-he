@@ -41,9 +41,8 @@ See [docs/official-app.md](docs/official-app.md) for details.
 - [x] SOCD: pairs, the behavior when both keys are held, and the SOCD switch
 - [x] Debounce, polling rate and sleep time
 - [x] Macros: ten macros of key and mouse button presses and releases, how each repeats, and the keymap entries that run them; kept on this computer for each keyboard, since the keyboard cannot report them
-- [ ] Advanced keys (DKS, Mod-Tap, Toggle)
+- [x] Advanced keys: forty slots of Mod-Tap, Toggle and DKS, and the keymap entries that run them; kept on this computer for each keyboard, since the keyboard cannot report them
 - [ ] Open and save TOML profiles
-- [ ] Remember the advanced keys of each keyboard (the keyboard cannot report them)
 - [ ] Import settings from the official configurator
 
 ## Crates

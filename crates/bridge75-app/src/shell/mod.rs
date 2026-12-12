@@ -17,6 +17,7 @@ use gpui_kit::{
 };
 use rust_i18n::t;
 
+use crate::advanced::{AdvancedDocument, AdvancedPage};
 use crate::calibration::CalibrationPage;
 use crate::document::{DocumentEvent, KeyboardDocument};
 use crate::general::{GeneralDocument, GeneralSection};
@@ -39,6 +40,7 @@ actions!(
         ShowTrigger,
         ShowKeymap,
         ShowMacros,
+        ShowAdvanced,
         ShowSocd,
         ShowMonitor,
         ShowCalibration,
@@ -67,10 +69,11 @@ pub fn init(cx: &mut App) {
             KeyBinding::new("cmd-2", ShowTrigger, Some(CONTEXT)),
             KeyBinding::new("cmd-3", ShowKeymap, Some(CONTEXT)),
             KeyBinding::new("cmd-4", ShowMacros, Some(CONTEXT)),
-            KeyBinding::new("cmd-5", ShowSocd, Some(CONTEXT)),
-            KeyBinding::new("cmd-6", ShowMonitor, Some(CONTEXT)),
-            KeyBinding::new("cmd-7", ShowCalibration, Some(CONTEXT)),
-            KeyBinding::new("cmd-8", ShowPreferences, Some(CONTEXT)),
+            KeyBinding::new("cmd-5", ShowAdvanced, Some(CONTEXT)),
+            KeyBinding::new("cmd-6", ShowSocd, Some(CONTEXT)),
+            KeyBinding::new("cmd-7", ShowMonitor, Some(CONTEXT)),
+            KeyBinding::new("cmd-8", ShowCalibration, Some(CONTEXT)),
+            KeyBinding::new("cmd-9", ShowPreferences, Some(CONTEXT)),
         ]
     } else {
         [
@@ -78,10 +81,11 @@ pub fn init(cx: &mut App) {
             KeyBinding::new("ctrl-2", ShowTrigger, Some(CONTEXT)),
             KeyBinding::new("ctrl-3", ShowKeymap, Some(CONTEXT)),
             KeyBinding::new("ctrl-4", ShowMacros, Some(CONTEXT)),
-            KeyBinding::new("ctrl-5", ShowSocd, Some(CONTEXT)),
-            KeyBinding::new("ctrl-6", ShowMonitor, Some(CONTEXT)),
-            KeyBinding::new("ctrl-7", ShowCalibration, Some(CONTEXT)),
-            KeyBinding::new("ctrl-8", ShowPreferences, Some(CONTEXT)),
+            KeyBinding::new("ctrl-5", ShowAdvanced, Some(CONTEXT)),
+            KeyBinding::new("ctrl-6", ShowSocd, Some(CONTEXT)),
+            KeyBinding::new("ctrl-7", ShowMonitor, Some(CONTEXT)),
+            KeyBinding::new("ctrl-8", ShowCalibration, Some(CONTEXT)),
+            KeyBinding::new("ctrl-9", ShowPreferences, Some(CONTEXT)),
         ]
     };
     cx.bind_keys(bindings);
@@ -93,6 +97,7 @@ pub struct Documents {
     pub keyboard: Entity<KeyboardDocument>,
     pub keymap: Entity<KeymapDocument>,
     pub macros: Entity<MacroDocument>,
+    pub advanced: Entity<AdvancedDocument>,
     pub socd: Entity<SocdDocument>,
     pub general: Entity<GeneralDocument>,
 }
@@ -107,6 +112,7 @@ pub struct Shell {
     trigger: Entity<TriggerPage>,
     keymap: Entity<KeymapPage>,
     macros: Entity<MacroPage>,
+    advanced: Entity<AdvancedPage>,
     socd: Entity<SocdPage>,
     monitor: Entity<MonitorPage>,
     calibration: Entity<CalibrationPage>,
@@ -127,12 +133,15 @@ impl Shell {
             keyboard: document,
             keymap,
             macros,
+            advanced,
             socd,
             general,
         } = documents;
         let trigger = cx.new(|cx| TriggerPage::new(document.clone(), window, cx));
         let macros = cx.new(|cx| MacroPage::new(macros, keymap.clone(), window, cx));
-        let keymap = cx.new(|cx| KeymapPage::new(keymap, window, cx));
+        let advanced_page =
+            cx.new(|cx| AdvancedPage::new(advanced.clone(), keymap.clone(), window, cx));
+        let keymap = cx.new(|cx| KeymapPage::new(keymap, advanced, window, cx));
         let socd_page = cx.new(|cx| SocdPage::new(socd.clone(), cx));
         let monitor = cx.new(|cx| MonitorPage::new(session.clone(), cx));
         let calibration = cx.new(|cx| CalibrationPage::new(session.clone(), cx));
@@ -167,6 +176,7 @@ impl Shell {
             trigger,
             keymap,
             macros,
+            advanced: advanced_page,
             socd: socd_page,
             monitor,
             calibration,
@@ -234,6 +244,9 @@ impl Shell {
             Page::Macros => self
                 .macros
                 .update(cx, |macros, cx| macros.focus(window, cx)),
+            Page::Advanced => self
+                .advanced
+                .update(cx, |advanced, cx| advanced.focus(window, cx)),
             Page::Socd => self.socd.update(cx, |socd, cx| socd.open(window, cx)),
             Page::Calibration => self
                 .calibration
@@ -295,6 +308,7 @@ impl Shell {
             Page::Trigger => self.trigger.clone().into_any_element(),
             Page::Keymap => self.keymap.clone().into_any_element(),
             Page::Macros => self.macros.clone().into_any_element(),
+            Page::Advanced => self.advanced.clone().into_any_element(),
             Page::Socd => self.socd.clone().into_any_element(),
             Page::Monitor => self.monitor.clone().into_any_element(),
             Page::Calibration => self.calibration.clone().into_any_element(),
@@ -342,6 +356,9 @@ impl Render for Shell {
             .on_action(
                 cx.listener(|this, _: &ShowMacros, window, cx| this.open(Page::Macros, window, cx)),
             )
+            .on_action(cx.listener(|this, _: &ShowAdvanced, window, cx| {
+                this.open(Page::Advanced, window, cx)
+            }))
             .on_action(
                 cx.listener(|this, _: &ShowSocd, window, cx| this.open(Page::Socd, window, cx)),
             )
@@ -414,6 +431,8 @@ mod shortcut_tests {
             crate::trigger::init(cx);
             crate::keymap::init(cx);
             crate::macros::init(cx);
+            crate::advanced::init(cx);
+            crate::number_field::init(cx);
             crate::socd::init(cx);
             crate::calibration::init(cx);
             cx.set_global(Preferences::default());
@@ -438,6 +457,9 @@ mod shortcut_tests {
                 let macros = cx.new(|cx| {
                     MacroDocument::for_test(None, crate::store::KeyboardStore::none(), cx)
                 });
+                let advanced = cx.new(|cx| {
+                    AdvancedDocument::for_test(None, crate::store::KeyboardStore::none(), cx)
+                });
                 let socd = cx.new(|cx| {
                     SocdDocument::for_test(
                         Default::default(),
@@ -457,6 +479,7 @@ mod shortcut_tests {
                         keyboard: document,
                         keymap,
                         macros,
+                        advanced,
                         socd,
                         general,
                     };
@@ -486,10 +509,11 @@ mod shortcut_tests {
                 ("2", Page::Trigger),
                 ("3", Page::Keymap),
                 ("4", Page::Macros),
-                ("5", Page::Socd),
-                ("6", Page::Monitor),
-                ("7", Page::Calibration),
-                ("8", Page::Preferences),
+                ("5", Page::Advanced),
+                ("6", Page::Socd),
+                ("7", Page::Monitor),
+                ("8", Page::Calibration),
+                ("9", Page::Preferences),
                 ("1", Page::Overview),
             ] {
                 window.press(&format!("{modifier}-{key}"), cx);
@@ -505,7 +529,7 @@ mod shortcut_tests {
         let modifier = modifier(cx);
         cx.update_window(window, |_, window, cx| {
             window.render_frame(cx);
-            window.press(&format!("{modifier}-7"), cx);
+            window.press(&format!("{modifier}-8"), cx);
             let calibration = shell.read(cx).calibration.clone();
             calibration.update(cx, |calibration, cx| calibration.begin_for_test(cx));
             window.render_frame(cx);

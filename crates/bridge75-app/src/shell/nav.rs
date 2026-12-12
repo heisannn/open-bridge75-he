@@ -9,6 +9,7 @@ pub enum Page {
     Trigger,
     Keymap,
     Macros,
+    Advanced,
     Socd,
     Monitor,
     Calibration,
@@ -16,11 +17,12 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 8] = [
+    pub const ALL: [Page; 9] = [
         Page::Overview,
         Page::Trigger,
         Page::Keymap,
         Page::Macros,
+        Page::Advanced,
         Page::Socd,
         Page::Monitor,
         Page::Calibration,
@@ -38,6 +40,7 @@ impl Page {
             Page::Trigger => t!("nav.trigger"),
             Page::Keymap => t!("nav.keymap"),
             Page::Macros => t!("nav.macros"),
+            Page::Advanced => t!("nav.advanced"),
             Page::Socd => t!("nav.socd"),
             Page::Monitor => t!("nav.monitor"),
             Page::Calibration => t!("nav.calibration"),
@@ -52,6 +55,7 @@ impl Page {
             Page::Trigger => IconName::Gauge,
             Page::Keymap => IconName::Command,
             Page::Macros => IconName::ListVideo,
+            Page::Advanced => IconName::Layers,
             Page::Socd => IconName::ArrowLeftRight,
             Page::Monitor => IconName::Activity,
             Page::Calibration => IconName::Crosshair,
@@ -61,6 +65,9 @@ impl Page {
 
     /// Whether the page lays out its own scrolling instead of scrolling as a whole.
     pub fn scrolls_itself(self) -> bool {
-        matches!(self, Page::Trigger | Page::Keymap | Page::Macros)
+        matches!(
+            self,
+            Page::Trigger | Page::Keymap | Page::Macros | Page::Advanced
+        )
     }
 }

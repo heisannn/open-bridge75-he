@@ -56,7 +56,7 @@ impl Travel {
         Ok(Travel(tenths as u8))
     }
 
-    pub fn mm(self) -> f64 {
+    pub const fn mm(self) -> f64 {
         self.0 as f64 / 10.0
     }
 }
